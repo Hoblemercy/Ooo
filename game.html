@@ -1,0 +1,1209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Truth or Dare — Neon</title>
+
+<!-- Font Awesome for icons -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+
+<style>
+  /* -------------------------
+     NEON PINK THEME (Compact)
+     ------------------------- */
+  :root{
+    --bg:#07060a;
+    --panel:rgba(255,255,255,0.04);
+    --neon:#ff0cee;
+    --accent:#ff66b2;
+    --muted:#9a8b9e;
+    --glass: rgba(255,255,255,0.04);
+    --success:#00ff9d;
+    --danger:#ff3b30;
+  }
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  body{background:linear-gradient(180deg,#040308 0%, #0b0210 100%);color:#fff;overflow:hidden}
+  .app{display:grid;grid-template-columns:370px 1fr 360px;gap:18px;height:100vh;padding:20px;box-sizing:border-box}
+  .panel{width:80%;background:linear-gradient(180deg,var(--panel), rgba(255,255,255,0.02));border-radius:14px;padding:16px;box-shadow:0 8px 40px rgba(0,0,0,0.6);backdrop-filter: blur(8px);border:1px solid rgba(255,0,150,0.06)}
+  /* Left - Lobby */
+  .left{display:flex;flex-direction:column;gap:12px}
+  .logo{font-weight:900;font-size:20px;display:flex;gap:10px;align-items:center}
+  .logo i{color:var(--neon);font-size:18px;transform:rotate(-8deg)}
+  .players{display:grid;gap:10px}
+  .player-card{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,0.04)}
+  .player-card.current-turn{box-shadow:0 6px 18px rgba(255,0,150,0.12);border:1px solid var(--neon)}
+  .player-card img{width:58px;height:58px;border-radius:50%;border:3px solid rgba(255,255,255,0.06)}
+  .host-badge{background:#f39c12;color:#111;padding:6px 10px;border-radius:18px;font-weight:700}
+  .center-muted{text-align:center;color:var(--muted);padding:18px}
+
+  /* Middle - Game */
+  .center{display:flex;flex-direction:column;gap:12px}
+  .controls{display:flex;gap:12px;align-items:center}
+  .btn{background:linear-gradient(90deg,var(--neon),var(--accent));border:none;padding:10px 14px;border-radius:12px;color:#111;font-weight:800;cursor:pointer;box-shadow:0 8px 30px rgba(255,0,150,0.08)}
+  .btn.ghost{background:transparent;color:var(--neon);border:1px solid rgba(255,0,150,0.06)}
+  .small{padding:8px 10px;font-size:14px}
+  .game-area{display:grid;grid-template-rows:auto 1fr auto;gap:12px;height:100%}
+  .big-card{padding:18px;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));min-height:160px}
+  .category-grid{display:flex;gap:10px;flex-wrap:wrap}
+  .category-grid button{padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#fff;cursor:pointer}
+  .task-preview{display:flex;flex-direction:column;gap:8px}
+  .preview-type{font-weight:900;font-size:14px}
+  .preview-text{font-size:18px}
+
+  /* Right - Chat & Extras */
+  .chat{display:flex;flex-direction:column;height:100%}
+  .chat-body{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+  .chat-msg{max-width:72%;padding:12px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,0.6)}
+  .chat-msg.me{align-self:flex-end;background:linear-gradient(90deg,var(--neon),var(--accent));color:#111}
+  .chat-msg.other{align-self:flex-start;background:rgba(255,255,255,0.03)}
+  .chat-input{display:flex;gap:8px;padding:8px}
+  .input{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#fff}
+
+  /* Toast */
+  #toastContainer{position:fixed;top:26px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:12px;z-index:9999;pointer-events:none}
+  .premium-toast{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:14px;background:linear-gradient(90deg,rgba(255,0,150,0.06),rgba(255,0,150,0.03));backdrop-filter:blur(8px);pointer-events:auto;transform:translateY(-10px);opacity:0;transition:all 250ms}
+  .premium-toast.show{transform:translateY(0);opacity:1}
+  .premium-toast.hide{transform:translateY(-10px);opacity:0}
+  .toast-content{display:flex;flex-direction:column}
+  .toast-message{font-weight:700}
+  .toast-progress{width:120px;height:6px;background:rgba(255,255,255,0.04);border-radius:6px;overflow:hidden;margin-top:6px}
+  .toast-progress-fill{height:100%;transform-origin:left center;background:linear-gradient(90deg,var(--neon),var(--accent));transform:scaleX(1);transition:transform 3500ms linear}
+
+  /* Game Over modal */
+  .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:10000}
+  .modal.show{display:flex}
+  .modal .modal-card{width:720px;max-width:95%;background:linear-gradient(180deg,rgba(0,0,0,0.6),rgba(0,0,0,0.4));padding:18px;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,0.8)}
+  .players-summary{display:flex;gap:10px;flex-wrap:wrap}
+
+  /* Misc */
+  .muted{color:var(--muted)}
+  .host-top{display:flex;gap:12px;width: 90%; align-items:center;justify-content:space-between}
+  .current-turn-banner{padding:10px;border-radius:10px;background:linear-gradient(90deg,rgba(255,0,150,0.06),transparent);font-weight:900}
+  canvas#confettiCanvas{position:fixed;inset:0;pointer-events:none;z-index:9998}
+  /* small responsive */
+/* =============================================
+   MOBILE ULTRA-RESPONSIVE FIXES (Add at bottom)
+   ============================================= */
+@media (max-width: 900px) {
+
+  body {
+    overflow: auto;
+  }
+
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+    padding: 10px;
+    gap: 14px;
+    height: auto;
+  }
+
+  /* Every panel becomes full width stacked */
+  .left,
+  .center,
+  .chat {
+    width: 80%;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+
+  .controls {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .btn {
+    width: 100%;
+    text-align: center;
+    font-size: 16px;
+  }
+
+  /* Big task card */
+  .big-card {
+    min-height: 110px;
+    padding: 14px;
+  }
+
+  /* Chat area */
+  .chat-body {
+    max-height: 50vh;
+  }
+
+  .chat-msg {
+    max-width: 85%;
+  }
+
+  /* Modal should scale smoothly */
+  .modal .modal-card {
+    width: 95%;
+  }
+
+  /* Toast responsive */
+  #toastContainer {
+    top: 16px;
+    width: 100%;
+    padding: 0 12px;
+  }
+
+  .premium-toast {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+}
+
+/* Small phones (iPhone SE / small Android) */
+@media (max-width: 480px) {
+
+  .logo {
+    font-size: 18px;
+  }
+
+  .player-card img {
+    width: 48px;
+    height: 48px;
+  }
+
+  .preview-text {
+    font-size: 16px;
+  }
+
+  .btn {
+    padding: 10px;
+    font-size: 15px;
+  }
+
+  .input {
+    font-size: 15px;
+    padding: 8px;
+  }
+
+  .chat-body {
+    max-height: 45vh;
+  }
+}
+
+</style>
+</head>
+
+<body>
+  <div class="app">
+    <!-- LEFT: Lobby / Players -->
+    <div class="panel left">
+      <div class="logo"><i class="fa-solid fa-ghost"></i> Truth or Dare <small class="muted" style="font-weight:600;margin-left:6px">Neon</small></div>
+
+      <div class="panel" style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:12px;align-items:center">
+          <img id="profilePic" src="" style="width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,0.06)" alt="avatar">
+          <div>
+            <div id="usernameDisplay" style="font-weight:900">Guest</div>
+            <div style="font-size:12px;color:var(--muted)">ID: <span id="myIdShort">—</span></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button id="createBtn" class="btn small">Create</button>
+          <button id="btnJoin" class="btn small ghost">Join</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>Players</strong>
+          <small id="gameCodeDisplay" style="display:none">Code: <span id="displayCode"></span></small>
+        </div>
+        <div id="playersContainer" class="players" style="margin-top:10px"></div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+          <div><strong>Host Controls</strong><div style="font-size:12px;color:var(--muted)">Start game, pick category</div></div>
+          <div id="youHostBadge" class="host-badge" style="display:none">HOST</div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button id="btnStartGame" class="btn small ghost">Start</button>
+          <button id="btnLeave" class="btn small ghost">Leave</button>
+          <button id="copyCodeBtn" class="btn small ghost">Copy</button>
+        </div>
+
+        <div style="margin-top:12px;">
+          <label class="muted">Join code</label>
+          <input id="joinCode" class="input" placeholder="XXXXXX" />
+        </div>
+      </div>
+    </div>
+
+    <!-- MIDDLE: Game Area -->
+    <div class="panel center">
+      <div class="host-top">
+        <div>
+          <div id="currentPlayerTurn" class="current-turn-banner">Waiting for players...</div>
+          <div style="margin-top:6px"><small class="muted">Category: <span id="currentCategoryDisplay">—</span></small></div>
+          
+        </div>
+        <div id="timerDisplay" class="muted">00:00</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div id="coinDisplay" style="display:flex;align-items:center;gap:8px;background:transparent;border-radius:20px;padding:6px 12px;border:1px solid rgba(255,255,255,0.04)">💰 <span id="coinCount">0</span></div>
+          <div id="gameCodeTop" class="muted"></div>
+        </div>
+      </div>
+
+      <div class="game-area">
+        <div style="display:flex;gap:12px;align-items:center; width: 90%;">
+          <button id="btnTruth" class="btn small ghost" style="border:2px solid deeppink;">Truth</button>
+          <button id="btnDare" class="btn small">Dare</button>
+          <div style="flex:1"></div>
+        </div>
+
+        <div class="big-card" id="gameScreen">
+          <div style="display:flex;gap:12px;align-items:flex-start">
+            <div style="flex:1">
+              <div style="font-size:14px;color:var(--muted)">Preview</div>
+              <div id="taskPreview" style="display:none;margin-top:8px" class="task-preview">
+                <div><span id="previewType" class="preview-type">TRUTH</span></div>
+                <div id="previewText" class="preview-text">—</div>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <small class="muted">by <span id="previewBy">Someone</span></small>
+                  <div style="flex:1"></div>
+                  <button id="doneBtn" class="btn small ghost">Done</button>
+                  <button id="skipBtn" class="btn small ghost">Skip</button>
+                </div>
+              </div>
+              <div id="noPreview" class="center-muted" style="padding:20px">No task selected</div>
+            </div>
+
+            <div style="width:320px;padding-left:12px">
+              <div style="font-weight:900;margin-bottom:8px">Category</div>
+              <div id="categorySelection" class="category-grid">
+                <button data-cat="general">General</button>
+                <button data-cat="funny">Funny</button>
+                <button data-cat="risky">Risky</button>
+                <button data-cat="dare-special">Dares</button>
+              </div>
+
+              <div style="margin-top:10px">
+                <div style="font-weight:900">Add Task</div>
+                <input id="taskText" class="input" placeholder="Write a custom truth or dare" />
+                <div style="display:flex;gap:8px;margin-top:8px">
+                  <button id="btnAddTruthSmall" class="btn small ghost">Send Truth</button>
+                  <button id="btnAddDareSmall" class="btn small ghost">Send Dare</button>
+                  <button id="btnLoadTruth" class="btn small ghost">Load Truths</button>
+                  <button id="btnLoadDare" class="btn small ghost">Load Dares</button>
+                </div>
+                <div style="margin-top:8px;display:flex;gap:8px">
+                  <input id="taskTimer" class="input" placeholder="timer seconds (optional)" style="width:160px" />
+                  <button id="btnStartTimer" class="btn small ghost">Start Timer</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:12px;align-items:center">
+          <div style="flex:1">
+            <button id="btnReload" class="btn small ghost">Reload</button>
+            <button id="btnClear" class="btn small ghost">Clear Task</button>
+          </div>
+          <div style="display:flex;gap:8px">
+            <div id="createShare" class="muted">Share code</div>
+            <div id="displayCodeSmall" class="muted"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Chat & Extras -->
+    <div class="panel chat">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <strong>Secret Chat</strong>
+        <div id="typingIndicator" class="muted" style="display:none;font-size:13px"><i class="fa-solid fa-circle-notch fa-spin"></i> typing...</div>
+      </div>
+      <div id="chatBody" class="chat-body"></div>
+
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        <div style="display:flex;gap:8px">
+          <button id="btnAttach" class="btn small ghost">Attach</button>
+          <div id="mediaMenu" style="display:none;position:relative">
+            <div style="background:var(--glass);padding:8px;border-radius:8px;position:absolute;right:0;top:36px">
+              <button id="btnPhoto" class="btn small ghost">Photo</button>
+            </div>
+          </div>
+        </div>
+        <input id="chatTxt" class="input" placeholder="Say something..." />
+        <button id="sendTxt" class="btn small">Send</button>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+        <button id="btnViewOnce" class="btn small ghost">View-once</button>
+        <span id="viewOnceOn" style="display:none;color:var(--neon)">On</span>
+        <div style="flex:1"></div>
+        <button id="btnVoice" class="btn small ghost"><i class="fa-solid fa-microphone"></i> Voice</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Toast container -->
+  <div id="toastContainer"></div>
+
+  <!-- Game Over Modal -->
+  <div id="gameOverModal" class="modal">
+    <div class="modal-card panel">
+      <h3>Game Over</h3>
+      <div class="players-summary" id="gameOverSummary"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px">
+        <button id="closeGameOverBtn" class="btn small">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- hidden audio for start -->
+  <audio id="gameStartSound" src="" preload="auto"></audio>
+  <canvas id="confettiCanvas"></canvas>
+
+<script type="module">
+
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+// ---------- CONFIG: replace these ----------
+const SUPABASE_URL = 'https://xfxncdyyleyzteepdyuc.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmeG5jZHl5bGV5enRlZXBkeXVjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMyNTM1ODcsImV4cCI6MjA3ODgyOTU4N30.iaG_k6VkhPl294jhRE6RCcbfvlPQpWVf0wcrod_6MmA';
+const CHAT_MEDIA_BUCKET = 'chat_media';
+// ------------------------------------------
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+window.supabase = supabase;
+
+// --------- Helpers ----------
+const $ = id => document.getElementById(id);
+const setDisplay = (id, v) => { const el=$(id); if(el) el.style.display = v; };
+
+// ---------- Global state ----------
+let myId = null, myName = 'Guest', gameId = null, gameCode = null, isHost = false;
+let myCoins = 0;
+let currentCategory = null;
+let currentTurnIndex = 0;
+let currentTask = null;
+let timerInterval = null;
+let customTimerSeconds = null;
+let channelMap = new Map(); // key -> channel ref
+let chatChannel = null;
+let currentChatId = null;
+let isViewOnce = false;
+let typingUsers = new Map();
+let isTyping = false;
+let typingTimeout = null;
+
+// ---------------- Toast system ----------------
+const toastAudio = new Audio(); // put a path if you want
+toastAudio.preload = 'auto';
+
+function getToastContainer(){
+  let c = $('toastContainer');
+  if (!c){
+    c = document.createElement('div'); c.id='toastContainer'; document.body.appendChild(c);
+  }
+  return c;
+}
+
+function enforceMaxStack(container){
+  while(container.children.length > 3) container.firstChild.remove();
+}
+
+function toast(msg, duration=3500){
+  const container = getToastContainer();
+  enforceMaxStack(container);
+  const t = document.createElement('div');
+  t.className = 'premium-toast';
+  t.innerHTML = `<i class="fas fa-bell" style="color:var(--neon)"></i>
+    <div class="toast-content">
+      <div class="toast-message">${String(msg)}</div>
+      <div class="toast-progress"><div class="toast-progress-fill"></div></div>
+    </div>`;
+  container.prepend(t);
+  requestAnimationFrame(()=>t.classList.add('show'));
+  // progress
+  const fill = t.querySelector('.toast-progress-fill');
+  if(fill){
+    fill.style.transitionDuration = duration + 'ms';
+    // start full then shrink to 0
+    requestAnimationFrame(()=> fill.style.transform = 'scaleX(0)');
+  }
+  try{ toastAudio.currentTime = 0; toastAudio.play().catch(()=>{}); }catch(e){}
+  setTimeout(()=>{ t.classList.add('hide'); setTimeout(()=>t.remove(), 400); }, duration);
+}
+
+// ---------------- Profile & Coins ----------------
+async function loadProfile(){
+  try {
+    const { data } = await supabase.auth.getUser();
+    const user = data?.user ?? null;
+    if (user){
+      myId = user.id;
+      const { data: profile } = await supabase.from('profiles').select('username,image,coins').eq('id', user.id).maybeSingle();
+      myName = profile?.username?.trim() || (user.email ? user.email.split('@')[0] : 'User');
+      myCoins = Number(profile?.coins ?? 0);
+      const avatar = profile?.image ? profile.image : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(myName)}`;
+      if ($('profilePic')) $('profilePic').src = avatar;
+    } else {
+      // guest fallback
+      myId = crypto.randomUUID();
+      myName = 'Guest' + Math.floor(Math.random()*9999);
+      if ($('profilePic')) $('profilePic').src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(myName)}`;
+    }
+    if ($('usernameDisplay')) $('usernameDisplay').textContent = myName;
+    if ($('myIdShort')) $('myIdShort').textContent = myId.slice(0,8);
+    updateCoinDisplay();
+    updateHostBadge();
+  } catch (err){
+    console.error('loadProfile error', err);
+  }
+}
+
+function generateGameCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // safe chars
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+
+function updateHostBadge(){
+  const b = $('youHostBadge'); if(!b) return;
+  b.style.display = isHost ? 'inline-block' : 'none';
+}
+
+function updateCoinDisplay(){
+  $('coinCount').textContent = myCoins;
+}
+
+// Save coins locally & server
+async function saveCoins(){
+  try{
+    localStorage.setItem(`coins_${myId}`, String(myCoins));
+    await supabase.from('profiles').upsert({ id: myId, coins: myCoins }, { onConflict: 'id' });
+  }catch(e){ console.warn('saveCoins failed', e); }
+}
+
+async function addCoins(amount, reason=''){
+  myCoins = Math.max(0, myCoins + amount);
+  updateCoinDisplay();
+  saveCoins();
+  // visual float
+  const float = document.createElement('div');
+  float.textContent = (amount>0?'+':'') + amount;
+  float.style.cssText = `position:fixed;top:80px;right:30px;color:${amount>0?varColor('--success'):varColor('--danger')};font-weight:bold;font-size:28px;z-index:9999;pointer-events:none;animation:floatUp 1.6s ease-out forwards;`;
+  document.body.appendChild(float);
+  setTimeout(()=>float.remove(),1800);
+  toast(`${reason ? reason + ': ' : ''}${amount>0?'+':''}${amount} coins`);
+}
+
+function varColor(name){ return getComputedStyle(document.documentElement).getPropertyValue(name) || '#fff'; }
+
+// ---------------- Realtime channel helpers ----------------
+function addChannel(key, channel){
+  if(!key || !channel) return;
+  if(channelMap.has(key)) {
+    // if exists, do nothing or replace safely
+    try{ supabase.removeChannel(channelMap.get(key)).catch(()=>{}); }catch(e){}
+  }
+  channelMap.set(key, channel);
+}
+function removeAllChannels(){
+  for(const ch of channelMap.values()){
+    try{ supabase.removeChannel(ch).catch(()=>{}); }catch(e){}
+  }
+  channelMap.clear();
+}
+
+// ---------------- Game subscribe ----------------
+function subscribeGameRealtime(gId){
+  if(!gId) return;
+  // remove game channel if exists
+  if(channelMap.has(`game:${gId}`)) return; // already subscribed
+
+  // unsubscribe previous preview or chat channels separately if desired (we keep them)
+  const channel = supabase.channel(`game:${gId}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'games', filter: `id=eq.${gId}` }, payload => {
+      const game = payload.new;
+      if(!game) return;
+      window.currentGameData = game;
+      // update players & UI
+      renderPlayers(game.players || []);
+      if (game.category) {
+        currentCategory = game.category;
+        $('currentCategoryDisplay').textContent = (currentCategory || '—').toUpperCase();
+      }
+      if (game.status === 'in_progress') {
+        setDisplay('categorySelection','none');
+        setDisplay('startGameSection','none');
+        setDisplay('playersContainer','block');
+        showGameStartPopup();
+        showGameScreen();
+        // use turn from server if provided, else start next turn
+        nextTurnSafely();
+      }
+      if (game.status === 'waiting') {
+        // show waiting room UI
+        toast('Waiting room updated');
+      }
+    })
+    .subscribe();
+  addChannel(`game:${gId}`, channel);
+}
+
+// ---------------- Preview listener ----------------
+function listenToPreview(gId){
+  if(!gId) return;
+  if(channelMap.has(`preview:${gId}`)) return;
+  const channel = supabase.channel(`preview:${gId}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'preview', filter: `game_id=eq.${gId}` }, payload => {
+      const t = payload.new;
+      if(!t) return;
+      showPreview(t);
+    })
+    .subscribe();
+  addChannel(`preview:${gId}`, channel);
+}
+
+// ---------------- Chat ----------------
+function initChat(gId){
+  if(!gId) return;
+  currentChatId = gId;
+  if(channelMap.has(`chat:${gId}`)) return; // already
+  chatChannel = supabase.channel(`chat:${gId}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'text_msg', filter: `chat_id=eq.${gId}` }, payload => {
+      if(payload.new) appendMessage(payload.new);
+    })
+    .on('broadcast', { event: 'typing' }, p => handleTyping(p.payload))
+    .subscribe();
+  addChannel(`chat:${gId}`, chatChannel);
+  toast('Secret Chat Ready!');
+}
+
+// typing broadcast
+function broadcastTyping(typing){
+  if(!chatChannel) return;
+  chatChannel.send({ type: 'broadcast', event: 'typing', payload: { user_id: myId, user_name: myName, typing }});
+}
+
+// ---------------- Render players ----------------
+function renderPlayers(players){
+  const container = $('playersContainer');
+  if(!container) return;
+  container.innerHTML = '';
+  if(!players || players.length === 0){
+    container.innerHTML = '<div class="center-muted">Waiting...</div>';
+    return;
+  }
+  players.forEach(p=>{
+    const isMe = p.id === myId;
+    const avatar = p.image ? p.image : `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(p.username)}`;
+    const card = document.createElement('div');
+    card.className = 'player-card';
+    if (p.is_current) card.classList.add('current-turn');
+    if (p.id === players[currentTurnIndex]?.id) card.classList.add('current-turn');
+
+    card.dataset.userId = p.id;
+    card.innerHTML = `<img src="${escapeHtml(avatar)}" alt="">
+      <div style="flex:1">
+        <div style="font-weight:900;color:${isMe?varColor('--neon'):'white'}">${escapeHtml(p.username)} ${isMe?'<small style="opacity:0.8">(You)</small>':''}</div>
+        ${p.is_host?'<div class="host-badge" style="display:inline-block;margin-top:6px">HOST</div>':''}
+      </div>`;
+    container.appendChild(card);
+  });
+  // update some UI
+  $('gameCodeTop').textContent = gameCode ? `Code: ${gameCode}` : '';
+  $('displayCodeSmall').textContent = gameCode || '';
+}
+
+// ---------------- Safe escape ----------------
+function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>"']/g, function(m){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]); });}
+
+// ---------------- Next turn ----------------
+function nextTurnSafely(){
+  const game = window.currentGameData || {};
+  const players = game.players || [];
+  if(!players || players.length < 2) {
+    toast('Waiting for players...');
+    if ($('currentPlayerTurn')) $('currentPlayerTurn').textContent = 'Waiting for players...';
+    return;
+  }
+  // keep index in bounds
+  currentTurnIndex = currentTurnIndex % players.length;
+  const currentPlayer = players[currentTurnIndex];
+  if($('currentPlayerTurn')) $('currentPlayerTurn').textContent = `${currentPlayer.username}'s Turn! Choose:`;
+  toast(`${currentPlayer.username} pick TRUTH or DARE`);
+  currentTask = null;
+  hidePreview();
+  // highlight UI
+  document.querySelectorAll('.player-card').forEach(c => c.classList.remove('current-turn'));
+  const card = document.querySelector(`.player-card[data-user-id="${currentPlayer.id}"]`);
+  if(card) card.classList.add('current-turn');
+}
+
+// increment turn and call safe
+function advanceTurn(){
+  currentTurnIndex++;
+  nextTurnSafely();
+}
+
+// ---------------- Show preview ----------------
+function showPreview(task){
+  if(!task) return;
+  currentTask = { type: task.type, text: task.content, by: task.sender_id === myId ? 'You' : (task.sender_name || 'Player') };
+  $('previewType').textContent = (currentTask.type||'').toUpperCase();
+  $('previewText').textContent = currentTask.text;
+  $('previewBy').textContent = currentTask.by;
+  setDisplay('taskPreview','block');
+  setDisplay('noPreview','none');
+  if (customTimerSeconds) startTimer(customTimerSeconds);
+  else startTimer(60);
+}
+
+// hide preview
+function hidePreview(){
+  setDisplay('taskPreview','none');
+  setDisplay('noPreview','block');
+  clearTimer();
+}
+
+// ---------------- Timer ----------------
+function formatTime(secs){ const m = String(Math.floor(secs/60)).padStart(2,'0'); const s = String(secs%60).padStart(2,'0'); return `${m}:${s}`; }
+function startTimer(seconds=60){
+  clearTimer();
+  let t = seconds;
+  if($('timerDisplay')) $('timerDisplay').textContent = formatTime(t);
+  timerInterval = setInterval(()=>{
+    t--;
+    if($('timerDisplay')) $('timerDisplay').textContent = formatTime(t);
+    if (t<=0){ clearTimer(); toast("Time's Up!"); }
+  },1000);
+}
+function clearTimer(){ if(timerInterval) clearInterval(timerInterval); timerInterval=null; if($('timerDisplay')) $('timerDisplay').textContent='00:00'; }
+
+// ---------------- Send preview/task to DB ----------------
+async function sendPreview(type){
+  if(!gameId) return toast('Not in a game');
+  const inputText = ($('taskText')?.value||'').trim();
+  if(!inputText) return toast('Write or select a task first');
+  
+  const payload = {
+  sender_name: myName,           // required
+  sender_id: myId,               // required
+  game_id: gameId,               // required
+  type,                          // 'truth' or 'dare'
+  content: $('taskText').value || '', // make sure it's not null
+  created_at: new Date().toISOString()
+};
+
+const { error } = await supabase.from('preview').insert([payload]);
+if (error) { 
+  console.error(error); 
+  return toast('Failed to send task'); 
+}
+
+$('taskText').value = '';
+toast(`${type.toUpperCase()} sent!`);
+showPreview(payload);
+
+}
+
+// ---------------- Load tasks list ----------------
+async function loadTasks(type){
+  if(!currentCategory) return toast('No category selected');
+  const select = $('taskSelect'); // not in UI; we will just fetch and show toast
+  try{
+    const { data, error } = await supabase.from('tasks').select('text').eq('category', currentCategory).eq('type', type.toLowerCase());
+    if(error) throw error;
+    if (!data || data.length === 0) {
+      return toast(`No ${type}s found`);
+    }
+    // show a random one in preview
+    const idx = Math.floor(Math.random() * data.length);
+    const text = data[idx].text;
+    showPreview({ type: type.toUpperCase(), content: text, sender_id: 'system', sender_name: 'System'});
+    toast(`${data.length} ${type}(s) loaded`);
+  }catch(e){ console.error(e); toast('Failed to load tasks'); }
+}
+
+// ---------------- Send chat message ----------------
+async function sendMessage(text=null,file=null,type='text'){
+  if(!currentChatId) return toast('Join a game first to use chat');
+  let publicUrl = null;
+  try{
+    if(file){
+      // name and upload
+      const ext = (file.name?.split('.').pop() || 'bin');
+      const name = `${Date.now()}_${Math.random().toString(36).slice(2,8)}.${ext}`;
+      const path = `${currentChatId}/${name}`;
+      const { error: upErr } = await supabase.storage.from(CHAT_MEDIA_BUCKET).upload(path, file);
+      if(upErr){ console.error('upload err', upErr); toast('Upload failed'); return; }
+      const { data } = supabase.storage.from(CHAT_MEDIA_BUCKET).getPublicUrl(path);
+      publicUrl = data?.publicUrl || null;
+    }
+
+    const payload = {
+      chat_id: currentChatId,
+      sender_id: myId,
+      sender_name: myName,
+      message: text || (type==='image'?'Photo':'Voice message'),
+      url: publicUrl,
+      type,
+      view_once: isViewOnce
+    };
+    const { data, error } = await supabase.from('text_msg').insert([payload]).select().single();
+    if(error){ console.error('send msg error', error); toast('Failed to send'); return; }
+    appendMessage(data);
+  }catch(e){ console.error(e); toast('Send failed'); }
+}
+
+// ---------------- Append message in UI (safe) ----------------
+function appendMessage(msg){
+  if(!msg || !msg.id) return;
+  if($(`msg-${msg.id}`)) return; // already there
+  const div = document.createElement('div');
+  div.id = `msg-${msg.id}`;
+  div.className = `chat-msg ${msg.sender_id === myId ? 'me' : 'other'}`;
+  const time = new Date(msg.created_at || Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  const safeText = escapeHtml(msg.message || '');
+  const content = msg.type === 'image' && msg.url ? `<img src="${escapeHtml(msg.url)}" loading="lazy" style="max-width:100%;border-radius:10px;cursor:pointer">` :
+                  msg.type === 'voice' && msg.url ? `<audio controls src="${escapeHtml(msg.url)}" style="width:100%"></audio>` :
+                  `<div class="msg-text">${safeText}</div>`;
+  if(!msg.view_once){
+    div.innerHTML = `<small style="opacity:0.8;font-weight:600;">${msg.sender_id===myId?'You':escapeHtml(msg.sender_name)}</small>
+      ${content}
+      <div style="font-size:11px;opacity:0.6;margin-top:6px">${time}</div>`;
+  } else {
+    // view once overlay
+    const overlay = document.createElement('div');
+    overlay.className = 'view-once-overlay';
+    overlay.style.cssText = 'padding:12px;border-radius:12px;background:linear-gradient(90deg,rgba(255,0,150,0.06),rgba(255,0,150,0.02));cursor:pointer';
+    overlay.innerHTML = `<i class="fas fa-eye-slash"></i><div>Tap to view once</div><small>Disappears</small>`;
+    div.appendChild(overlay);
+    overlay.onclick = function(e){
+      e.stopPropagation();
+      div.innerHTML = `<small style="opacity:0.8;font-weight:600;">${msg.sender_id===myId?'You':escapeHtml(msg.sender_name)}</small>
+        ${content}
+        <div style="font-size:11px;opacity:0.6;margin-top:6px">${time}</div>`;
+      warnSensitive();
+      setTimeout(()=>{ const el = $(`msg-${msg.id}`); if(el) el.remove(); }, 10000);
+    };
+  }
+  $('chatBody').appendChild(div);
+  // scroll
+  const body = $('chatBody'); if(body) body.scrollTop = body.scrollHeight;
+}
+
+function warnSensitive(){
+  const note = document.createElement('div');
+  note.className = 'premium-toast';
+  note.innerHTML = '<div style="font-weight:900">Sensitive content — Screenshots disabled</div>';
+  document.body.appendChild(note);
+  setTimeout(()=> note.remove(), 2500);
+}
+
+// ---------------- Typing ----------------
+function handleTyping(payload){
+  if(!payload) return;
+  if(payload.user_id === myId) return;
+  if(payload.typing) typingUsers.set(payload.user_id, payload.user_name || 'Someone');
+  else typingUsers.delete(payload.user_id);
+  const el = $('typingIndicator');
+  if(!el) return;
+  if(typingUsers.size === 0) { el.style.display='none'; return; }
+  el.style.display='block';
+  el.textContent = [...typingUsers.values()].join(', ') + ' typing...';
+}
+
+// ---------------- View-once toggle ----------------
+$('btnViewOnce')?.addEventListener('click', ()=>{
+  isViewOnce = !isViewOnce;
+  $('viewOnceOn').style.display = isViewOnce ? 'inline' : 'none';
+});
+
+// ---------------- Game start popup ----------------
+function showGameStartPopup(){
+  // play sound or visual; simple toast now
+  toast('Game starting!');
+  const audio = $('gameStartSound'); if(audio && audio.src) audio.play().catch(()=>{});
+}
+
+// ---------------- Category buttons ----------------
+function setupCategoryButtons(){
+  document.querySelectorAll('#categorySelection button[data-cat]').forEach(btn=>{
+    btn.onclick = async function(){
+      if(!isHost) return toast('Only host can choose category');
+      const cat = btn.dataset.cat;
+      try{
+        const { error } = await supabase.from('games').update({ category: cat, status: 'in_progress' }).eq('id', gameId);
+        if(error) { console.error(error); return toast('Failed to start game'); }
+        toast('Starting game...');
+        // Realtime will handle UI for everyone
+      }catch(e){ console.error(e); toast('Failed to pick category'); }
+    };
+  });
+}
+
+// ---------------- Create / Join ----------------
+async function createGame() {
+  if (gameId) return toast('Already in a game');
+
+  // Generate a 6-character uppercase code that fits DB check constraint
+  const generateGameCode = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // safe chars
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+      code += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return code;
+  };
+
+  const code = generateGameCode();
+
+  const hostPlayer = {
+    id: myId,
+    username: myName,
+    image: $('profilePic')?.src || '',
+    is_host: true,
+    is_host_flag: true
+  };
+
+  try {
+    const { data, error } = await supabase
+      .from('games')
+      .insert({
+        code,
+        host_id: myId,
+        status: 'waiting',
+        players: [hostPlayer]
+      })
+      .select()
+      .single();
+
+    if (error || !data) {
+      console.error(error);
+      return toast('Failed to create game');
+    }
+
+    // Save state
+    gameId = data.id;
+    gameCode = data.code;
+    isHost = true;
+    localStorage.setItem('lastGameId', gameId);
+    localStorage.setItem('lastMyId', myId);
+
+    // Update UI
+    $('displayCode').textContent = gameCode;
+    $('displayCodeSmall').textContent = gameCode;
+    setDisplay('gameCodeDisplay', 'flex');
+    setDisplay('startGameSection', 'block');
+    $('createBtn').disabled = true;
+    $('btnJoin').disabled = true;
+    toast(`Created! Share code: ${gameCode}`);
+
+    // Initialize game
+    renderPlayers(data.players);
+    updateHostBadge();
+    subscribeGameRealtime(gameId);
+    listenToPreview(gameId);
+    initChat(gameId);
+    setupCategoryButtons();
+
+  } catch (e) {
+    console.error(e);
+    toast('Create failed');
+  }
+}
+
+
+
+async function joinGame(){
+  if(gameId) return toast('Already in a game');
+  const code = ($('joinCode')?.value||'').trim().toUpperCase();
+  if(!code) return toast('Enter code');
+  try{
+    const { data: game, error } = await supabase.from('games').select('*').eq('code', code).single();
+    if(error || !game) return toast('Game not found');
+    if(game.status !== 'waiting') return toast('Game already started');
+    if(game.players && game.players.some(p=>p.id===myId)) return toast('You are already in');
+
+    const newPlayer = { id: myId, username: myName, image: $('profilePic')?.src || '', is_host: false };
+    const updatedPlayers = [...(game.players||[]), newPlayer];
+    const { error: updateError } = await supabase.from('games').update({ players: updatedPlayers }).eq('id', game.id);
+    if(updateError) { console.error(updateError); return toast('Could not join'); }
+    gameId = game.id; gameCode = code; isHost = false;
+    localStorage.setItem('lastGameId', gameId); localStorage.setItem('lastMyId', myId);
+    $('createBtn').disabled = true; $('btnJoin').disabled = true; $('joinCode').disabled = true;
+    renderPlayers(updatedPlayers);
+    setDisplay('gameCodeDisplay','flex'); $('displayCode').textContent = code;
+    toast('Joined game!');
+    subscribeGameRealtime(gameId);
+    listenToPreview(gameId);
+    initChat(gameId);
+    setupCategoryButtons();
+  }catch(e){ console.error(e); toast('Join failed'); }
+}
+
+// ---------------- Leave game ----------------
+function leaveGame(){
+  removeAllChannels();
+  gameId = null; gameCode = null; isHost = false;
+  currentTurnIndex = 0; currentTask=null; currentCategory=null;
+  clearTimer(); hidePreview();
+  window.currentGameData = null; currentChatId=null;
+  setDisplay('gameCodeDisplay','none');
+  setDisplay('startGameSection','none');
+  setDisplay('categorySelection','none');
+  setDisplay('gameScreen','none');
+  setDisplay('taskPreview','none');
+  setDisplay('confirmPopup','none');
+  $('playersContainer') && ($('playersContainer').innerHTML = '');
+  $('displayCode') && ($('displayCode').textContent = '');
+  $('createBtn') && ($('createBtn').disabled = false);
+  $('btnJoin') && ($('btnJoin').disabled = false);
+  $('joinCode') && ($('joinCode').disabled = false);
+  updateHostBadge();
+  toast('Left the game');
+}
+
+// ---------------- Game Over ----------------
+async function showGameOver(players){
+  const container = $('gameOverSummary');
+  container.innerHTML = '';
+  if(!players) players = [];
+  const maxPoints = Math.max(...players.map(p => (p.tasks?.length||0)));
+  for(const p of players){
+    const card = document.createElement('div');
+    card.style.cssText = 'background:rgba(255,255,255,0.03);padding:10px;border-radius:10px;min-width:180px';
+    card.innerHTML = `<div style="font-weight:900">${escapeHtml(p.username)}</div>
+      <div>Tasks: ${p.tasks?.length||0}</div>
+      <div>Coins: ${p.coins||0}</div>`;
+    container.appendChild(card);
+    // award coins (non-blocking)
+    addCoinsForPlayer(p.id, (p.tasks?.length||0), 'Game Over reward');
+  }
+  $('gameOverModal').classList.add('show');
+  // confetti
+  launchConfetti(4000);
+}
+
+$('closeGameOverBtn')?.addEventListener('click', ()=> $('gameOverModal').classList.remove('show'));
+
+// addCoinsForPlayer - server side stub (safe)
+async function addCoinsForPlayer(playerId, amount, reason="", coinsDisplayElement=null){
+  // Update a player's coins in profiles table (best-effort)
+  try{
+    const { data, error } = await supabase.from('profiles').select('coins').eq('id', playerId).maybeSingle();
+    let current = Number(data?.coins || 0);
+    current = Math.max(0, current + amount);
+    await supabase.from('profiles').upsert({ id: playerId, coins: current }, { onConflict: 'id' });
+    if(coinsDisplayElement) coinsDisplayElement.textContent = `Coins: ${current}`;
+  }catch(e){ console.warn('addCoinsForPlayer failed', e); }
+}
+
+// ---------------- Confetti (basic) ----------------
+function launchConfetti(duration=4000){
+  const c = $('confettiCanvas'); if(!c) return;
+  const ctx = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  const count = 120;
+  const pieces = [];
+  for(let i=0;i<count;i++){
+    pieces.push({ x: Math.random()*c.width, y: Math.random()*-c.height, r: Math.random()*6+4, d:Math.random()*count, color:`hsl(${Math.random()*360},100%,50%)`, tilt:Math.random()*10-10, tiltAngle:0, tiltInc:Math.random()*0.07+0.05 });
+  }
+  let anim;
+  function draw(){
+    ctx.clearRect(0,0,c.width,c.height);
+    pieces.forEach(p=>{
+      ctx.beginPath();
+      ctx.lineWidth = p.r/2;
+      ctx.strokeStyle = p.color;
+      ctx.moveTo(p.x + p.tilt, p.y);
+      ctx.lineTo(p.x + p.tilt + p.r/2, p.y + p.r);
+      ctx.stroke();
+      p.tiltAngle += p.tiltInc; p.y += (Math.cos(p.d)+3+p.r/2)/2; p.tilt = Math.sin(p.tiltAngle)*15;
+      if(p.y > c.height) { p.x = Math.random()*c.width; p.y = -10; }
+    });
+    anim = requestAnimationFrame(draw);
+  }
+  draw();
+  setTimeout(()=>{ cancelAnimationFrame(anim); ctx.clearRect(0,0,c.width,c.height); }, duration);
+}
+
+// ---------------- Utility: auto rejoin ----------------
+async function autoRejoinIfInGame(){
+  const savedGameId = localStorage.getItem('lastGameId');
+  const savedMyId = localStorage.getItem('lastMyId');
+  if(!savedGameId || !savedMyId || gameId) return;
+  toast('Rejoining previous game...');
+  try{
+    const { data: game, error } = await supabase.from('games').select('*').eq('id', savedGameId).single();
+    if(error || !game){ localStorage.removeItem('lastGameId'); localStorage.removeItem('lastMyId'); return; }
+    const stillIn = (game.players||[]).some(p=>p.id === savedMyId);
+    if(!stillIn) { localStorage.removeItem('lastGameId'); localStorage.removeItem('lastMyId'); return toast('You were not in that game'); }
+
+    gameId = game.id; gameCode = game.code; isHost = game.host_id === savedMyId;
+    localStorage.setItem('lastGameId', gameId); localStorage.setItem('lastMyId', myId);
+    $('displayCode').textContent = game.code; setDisplay('gameCodeDisplay','flex');
+    renderPlayers(game.players);
+    updateHostBadge();
+    subscribeGameRealtime(gameId);
+    listenToPreview(gameId);
+    initChat(gameId);
+    if(game.status === 'in_progress'){ currentCategory = game.category; setDisplay('categorySelection','none'); showGameScreen(); nextTurnSafely(); toast(`Rejoined! ${game.category}`); }
+    else { setDisplay('startGameSection', isHost ? 'block' : 'none'); toast('Rejoined waiting room'); }
+    $('createBtn')?.setAttribute('disabled', true);
+    $('btnJoin')?.setAttribute('disabled', true);
+    $('joinCode')?.setAttribute('disabled', true);
+  }catch(e){ console.error(e); toast('Rejoin failed'); }
+}
+
+// ---------------- UI helpers ----------------
+function showGameScreen(){ setDisplay('gameScreen','block'); nextTurnSafely(); }
+
+/* ----------------- EVENT BINDINGS ----------------- */
+
+// main init
+(async ()=>{
+  // wait for DOM loaded
+  if(document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r));
+
+  await loadProfile();
+
+  // coins from local fallback
+  const localCoins = localStorage.getItem(`coins_${myId}`);
+  if(localCoins) myCoins = Number(localCoins);
+  updateCoinDisplay();
+
+  await autoRejoinIfInGame();
+
+  // set up UI handlers
+  $('createBtn')?.addEventListener('click', createGame);
+  $('btnJoin')?.addEventListener('click', joinGame);
+  $('btnLeave')?.addEventListener('click', ()=>{ if(!gameId) return toast('Not in a game'); if(confirm('Leave this game?')){ localStorage.removeItem('lastGameId'); localStorage.removeItem('lastMyId'); leaveGame(); } });
+  $('copyCodeBtn')?.addEventListener('click', ()=> { navigator.clipboard.writeText(gameCode || ''); toast('Code copied!'); });
+
+  $('btnStartGame')?.addEventListener('click', ()=>{
+    if(!isHost) return toast('Only host can start');
+    setDisplay('categorySelection','block');
+    toast('Host: pick a category');
+  });
+
+  $('btnTruth')?.addEventListener('click', ()=> { startTaskChoice('truth'); });
+  $('btnDare')?.addEventListener('click', ()=> { startTaskChoice('dare'); });
+
+  $('btnAddTruthSmall')?.addEventListener('click', ()=> sendPreview('truth'));
+  $('btnAddDareSmall')?.addEventListener('click', ()=> sendPreview('dare'));
+  $('btnLoadTruth')?.addEventListener('click', ()=> loadTasks('truth'));
+  $('btnLoadDare')?.addEventListener('click', ()=> loadTasks('dare'));
+
+  $('btnStartTimer')?.addEventListener('click', ()=>{
+    const v = parseInt($('taskTimer')?.value||'0');
+    if(!v || v <= 0) return toast('Enter seconds first');
+    customTimerSeconds = v;
+    startTimer(v);
+    toast(`Timer started: ${v}s`);
+  });
+
+  $('btnClear')?.addEventListener('click', ()=>{ $('taskText').value=''; hidePreview(); clearTimer(); toast('Cleared!'); });
+
+  // confirm Done / Skip (inlined logic)
+  $('doneBtn')?.addEventListener('click', ()=>{
+    if(!currentTask?.text) return toast('No task yet!');
+    if(confirm('Mark task as completed?')) {
+      // award coins and advance
+      (async ()=>{ await addCoins(50, 'Task completed'); advanceTurn(); })();
+    }
+  });
+  $('skipBtn')?.addEventListener('click', ()=>{
+    if(confirm('Skip task?')) { (async ()=>{ await addCoins(-25, 'Skipped task'); advanceTurn(); })(); }
+  });
+
+  // chat
+  $('btnAttach')?.addEventListener('click', ()=>{
+    const m = $('mediaMenu'); if(m) m.style.display = m.style.display === 'block' ? 'none' : 'block';
+  });
+  $('btnPhoto')?.addEventListener('click', ()=>{
+    const i = document.createElement('input'); i.type='file'; i.accept='image/*'; i.onchange = e => { const f = e.target.files[0]; if(f) sendMessage(null, f, 'image'); }; i.click(); $('mediaMenu').style.display='none';
+  });
+
+  $('chatTxt')?.addEventListener('input', ()=>{
+    if(!isTyping && chatChannel){ isTyping = true; broadcastTyping(true); }
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(()=>{ isTyping = false; if(chatChannel) broadcastTyping(false); }, 1000);
+  });
+  $('sendTxt')?.addEventListener('click', ()=>{ const t = ($('chatTxt')?.value||'').trim(); if(t){ sendMessage(t); $('chatTxt').value=''; } });
+
+  $('chatTxt')?.addEventListener('keydown', (e)=>{ if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); $('sendTxt')?.click(); } });
+
+  // voice recorder (basic)
+  const btnRec = $('btnVoice'); let recorder=null, chunks=[];
+  btnRec?.addEventListener('click', async ()=>{
+    if(!recorder || recorder.state !== 'recording'){
+      try{
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recorder = new MediaRecorder(stream);
+        chunks = [];
+        recorder.ondataavailable = e=> { if(e.data.size>0) chunks.push(e.data); };
+        recorder.onstop = async ()=>{
+          const blob = new Blob(chunks, { type: 'audio/webm' });
+          await sendMessage(null, blob, 'voice');
+          stream.getTracks().forEach(t=>t.stop());
+        };
+        recorder.start();
+        btnRec.classList.add('recording'); btnRec.innerHTML = 'Stop';
+        toast('Recording...');
+      }catch(e){ console.error(e); toast('Microphone denied'); }
+    } else {
+      recorder.stop(); btnRec.classList.remove('recording'); btnRec.innerHTML = '<i class="fa-solid fa-microphone"></i> Voice';
+      toast('Stopped');
+    }
+  });
+
+  setupCategoryButtons();
+})();
+
+// ----------------- Game helpers -----------------
+function startTaskChoice(type){
+  const players = window.currentGameData?.players || [];
+  const current = players[currentTurnIndex];
+  if(!current) return toast('No current player');
+  toast(`${current.username} chose ${type.toUpperCase()}! Others: suggest or send a task`);
+  currentTask = { type: type.toUpperCase(), text: '', by: null };
+}
+
+// -------------- Misc protections -----------------
+document.addEventListener('visibilitychange', ()=> { if(document.hidden) blurAllViewOnce(); });
+window.addEventListener('blur', ()=> blurAllViewOnce());
+document.addEventListener('keyup', (e)=> {
+  if(e.key === 'PrintScreen' || (e.ctrlKey && e.key === 'PrintScreen') || (e.metaKey && e.shiftKey && e.key === 'S')){
+    blurAllViewOnce(); alert('Screenshots are disabled on sensitive messages!');
+  }
+});
+
+function blurAllViewOnce(){
+  document.querySelectorAll('.view-once-overlay, .view-once-blurred').forEach(el => {
+    el.classList.add('view-once-blurred');
+    if(el.classList.contains('view-once-overlay')) el.style.display = 'flex';
+  });
+}
+
+/* ----------------- Security / util ----------------- */
+function sanitizeUrl(u){
+  if(!u) return u;
+  try{
+    const parsed = new URL(u);
+    if(['http:','https:'].includes(parsed.protocol)) return u;
+  } catch(e){ }
+  return '';
+}
+</script>
+</body>
+</html>
